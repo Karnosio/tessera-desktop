@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { DesktopHost } from "@dashboard/app/desktop";
 
+import type { LanguageChoice } from "@shared/tessera";
+
 import { SPEED_TEST_LIMIT_MB, useAuto } from "./auto";
-import { t } from "./i18n";
+import { languageNames, t } from "./i18n";
 import gpl3 from "./licenses/license_gpl3.txt?raw";
 import notice from "./licenses/license_notice.txt?raw";
 import oflJetBrainsMono from "./licenses/license_ofl_jetbrains_mono.txt?raw";
@@ -25,7 +27,18 @@ export function SettingsScreen(props: { host: DesktopHost; onBack: () => void; o
   const { host } = props;
   const [openAtLogin, setOpenAtLogin] = useState<boolean | null>(null);
   const [criterionOpen, setCriterionOpen] = useState(false);
+  const [languageOpen, setLanguageOpen] = useState(false);
+  const languageState = useMemo(() => window.tessera.language.current(), []);
+  const languageLabel = (choice: LanguageChoice) =>
+    choice === "system" ? t("tsd_language_system") : languageNames[choice];
   const auto = useAuto();
+
+  const chooseLanguage = (choice: LanguageChoice) => {
+    setLanguageOpen(false);
+    if (choice !== languageState.choice) {
+      void window.tessera.language.set(choice).then(() => window.location.reload());
+    }
+  };
 
   useEffect(() => {
     void host.settings.get().then((settings) => setOpenAtLogin(settings.openAtLogin));
@@ -62,6 +75,13 @@ export function SettingsScreen(props: { host: DesktopHost; onBack: () => void; o
         </T.ListGroup>
         <T.ListGroup title={t("ts_group_more")}>
           <T.ListRow
+            icon="languages"
+            title={t("tsd_language")}
+            value={languageLabel(languageState.choice)}
+            chevron
+            onClick={() => setLanguageOpen(true)}
+          />
+          <T.ListRow
             icon="settings"
             title={t("ts_advanced")}
             description={t("ts_advanced_description")}
@@ -89,6 +109,23 @@ export function SettingsScreen(props: { host: DesktopHost; onBack: () => void; o
                     setCriterionOpen(false);
                     void window.tessera.auto.setCriterion(criterion);
                   }}
+                />
+              ))}
+            </div>
+          </T.Sheet>
+        </Modal>
+      )}
+      {languageOpen && (
+        <Modal onClose={() => setLanguageOpen(false)}>
+          <T.Sheet id="language" title={t("tsd_language")} description={t("tsd_language_description")}>
+            <div className="ts-endpoint-list" role="radiogroup" aria-label={t("tsd_language")}>
+              {(["system", "ru", "uk"] as const).map((choice) => (
+                <T.OptionRow
+                  key={choice}
+                  title={languageLabel(choice)}
+                  description={choice === "system" ? languageNames[languageState.system] : undefined}
+                  selected={languageState.choice === choice}
+                  onClick={() => chooseLanguage(choice)}
                 />
               ))}
             </div>

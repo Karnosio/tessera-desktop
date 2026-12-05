@@ -6,6 +6,28 @@ export const TESSERA_CONVERTED = "tessera:converted";
 export const TESSERA_MARK_CONVERTED = "tessera:mark-converted";
 export const TESSERA_AUTO_CALL = "tessera:auto-call";
 export const TESSERA_AUTO_CHANGED = "tessera:auto-changed";
+export const TESSERA_LANGUAGE_GET = "tessera:language-get";
+export const TESSERA_LANGUAGE_SET = "tessera:language-set";
+
+export type Language = "ru" | "uk";
+
+/** Выбор в настройках Slate; «system» — первый из русского и украинского в списке языков Windows, иначе русский. */
+export type LanguageChoice = "system" | Language;
+
+export interface LanguageState {
+  choice: LanguageChoice;
+  /** Язык окна: выбранный или системный. */
+  language: Language;
+  /** Что даёт «Как в системе». */
+  system: Language;
+}
+
+export interface LanguageBridge {
+  /** Синхронно: строки окна считаются при загрузке модулей. */
+  current(): LanguageState;
+  /** Применяется перезагрузкой окна. */
+  set(choice: LanguageChoice): Promise<void>;
+}
 
 export type AutoCriterion = "ping" | "speed";
 
@@ -85,4 +107,5 @@ export interface TesseraBridge {
   convertedProfiles(): Promise<ConvertedProfiles>;
   markConverted(id: string): Promise<void>;
   auto: AutoBridge;
+  language: LanguageBridge;
 }

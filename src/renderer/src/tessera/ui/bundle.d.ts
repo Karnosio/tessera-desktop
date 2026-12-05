@@ -2,7 +2,7 @@ import type * as React from 'react';
 
 export type IconName =
   | 'arrow-up-down' | 'check' | 'chevron-left' | 'chevron-right' | 'circle-check' | 'circle-x' | 'clipboard-paste'
-  | 'ellipsis-vertical' | 'file-text' | 'gauge' | 'grip-vertical' | 'house' | 'info' | 'link' | 'loader-circle' | 'pencil' | 'plus' | 'power'
+  | 'ellipsis-vertical' | 'file-text' | 'gauge' | 'grip-vertical' | 'house' | 'info' | 'languages' | 'link' | 'loader-circle' | 'pencil' | 'plus' | 'power'
   | 'qr-code' | 'refresh-cw' | 'scan-line' | 'settings' | 'smartphone' | 'trash-2' | 'triangle-alert' | 'x';
 
 export interface IconProps { name: IconName; size?: number; strokeWidth?: number; spin?: boolean; label?: string; className?: string }

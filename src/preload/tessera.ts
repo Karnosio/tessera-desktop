@@ -7,6 +7,8 @@ import {
   TESSERA_CLIPBOARD_READ,
   TESSERA_CONVERT,
   TESSERA_CONVERTED,
+  TESSERA_LANGUAGE_GET,
+  TESSERA_LANGUAGE_SET,
   TESSERA_MARK_CONVERTED,
   TESSERA_SUBSCRIPTION,
 } from "../shared/tessera";
@@ -32,6 +34,10 @@ export function exposeTessera() {
       measure: (tags) => ipcRenderer.invoke(TESSERA_AUTO_CALL, "measure", tags),
       stopMeasuring: () => ipcRenderer.invoke(TESSERA_AUTO_CALL, "stopMeasuring"),
       forgetFailed: (tags) => ipcRenderer.invoke(TESSERA_AUTO_CALL, "forgetFailed", tags),
+    },
+    language: {
+      current: () => ipcRenderer.sendSync(TESSERA_LANGUAGE_GET),
+      set: (choice) => ipcRenderer.invoke(TESSERA_LANGUAGE_SET, choice),
     },
   };
   contextBridge.exposeInMainWorld("tessera", bridge);

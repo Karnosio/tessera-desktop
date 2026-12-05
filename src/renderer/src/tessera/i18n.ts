@@ -1,11 +1,12 @@
+import type { Language } from "@shared/tessera";
+
 import { androidStrings } from "./ui/strings";
 
-export type Language = "ru" | "uk";
+export type { Language };
 
-// Как на Android: украинский по языку системы, иначе русский — английской локализации у Slate нет.
-export const language: Language = navigator.languages.some((tag) => tag.toLowerCase().startsWith("uk"))
-  ? "uk"
-  : "ru";
+// Выбор в настройках Slate, по умолчанию — первый из русского и украинского в списке языков Windows, иначе русский:
+// английской локализации у Slate нет. Решает основной процесс; новый выбор применяется перезагрузкой окна.
+export const language: Language = window.tessera.language.current().language;
 
 // Только на Windows: службы, починки и окна «Для опытных» на телефоне нет.
 const desktopStrings: Record<Language, Record<string, string>> = {
@@ -22,6 +23,9 @@ const desktopStrings: Record<Language, Record<string, string>> = {
     tsd_take_over: "Забрать себе",
     tsd_open_at_login: "Открывать Slate при входе в Windows",
     tsd_open_at_login_description: "Значком в трее, без окна. Включённое подключение после перезагрузки вернётся и так",
+    tsd_language: "Язык",
+    tsd_language_system: "Как в системе",
+    tsd_language_description: "Окно Slate откроется заново",
   },
   uk: {
     tsd_service_connecting: "Зв’язуємося зі службою Slate…",
@@ -36,8 +40,14 @@ const desktopStrings: Record<Language, Record<string, string>> = {
     tsd_take_over: "Забрати собі",
     tsd_open_at_login: "Відкривати Slate під час входу у Windows",
     tsd_open_at_login_description: "Значком у треї, без вікна. Увімкнене підключення після перезавантаження повернеться і так",
+    tsd_language: "Мова",
+    tsd_language_system: "Як у системі",
+    tsd_language_description: "Вікно Slate відкриється знову",
   },
 };
+
+/** Названия языков — на самих языках, как их ищет человек, не понимающий текущего. */
+export const languageNames: Record<Language, string> = { ru: "Русский", uk: "Українська" };
 
 function lookup(key: string): string | Record<string, string> {
   const value = desktopStrings[language][key] ?? androidStrings[language][key] ?? androidStrings.ru[key];
