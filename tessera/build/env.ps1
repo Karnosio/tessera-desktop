@@ -1,7 +1,8 @@
 ﻿# Окружение нативной сборки Slate: закреплённые Node, pnpm и Go, кэши — в одном корне.
 #   . tessera\build\env.ps1 -CacheRoot D:\Development\.cache
 # Недостающее скачивает и сверяет SHA-256 с таблицей ниже. Меняет только переменные этого процесса,
-# ничего не ставит в систему. Rust — rustup по rust-toolchain.toml, MSVC — Visual Studio 2022.
+# ничего не ставит в систему. Rust — rustup по rust-toolchain.toml, MSVC и Windows SDK — Visual Studio 2022,
+# версии закреплены ниже: среда как в Developer PowerShell, vcvarsall с -vcvars_ver.
 #
 # В корне кэшей — по папке на инструмент:
 #   go                       GOPATH (модули, тулчейн из version.json) и GOCACHE
@@ -25,6 +26,30 @@ param([string]$CacheRoot = $env:TESSERA_CACHE_ROOT)
     $pnpmVersion = $package.packageManager -replace '^pnpm@', ''
     # Go для запуска; тулчейн из version.json package.ts берёт через GOTOOLCHAIN, Go сверяет его по sum.golang.org.
     $goVersion = 'go1.26.8'
+
+    # windows_share.node собран со статической CRT: версия MSVC — в его байтах, а образ CI и эта машина
+    # по умолчанию на разных. Сменить — здесь и в .github/workflows/release.yml (компонент Visual Studio).
+    $msvcVersion = '14.44.35207'
+    $sdkVersion = '10.0.26100.0'
+    if ($env:VCToolsVersion -ne $msvcVersion -or $env:WindowsSDKVersion -ne "$sdkVersion\") {
+        $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+        $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+        if (-not $vs) { throw 'Visual Studio with MSVC x64 tools is not installed' }
+        $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvarsall.bat'
+        # Среда vcvarsall — в этот процесс: rustc в ней берёт link.exe из PATH и библиотеки из LIB.
+        $installer = Split-Path $vswhere
+        $lines = & cmd.exe /c "set `"PATH=$installer;%PATH%`" && `"$vcvars`" x64 $sdkVersion -vcvars_ver=$msvcVersion >nul && set"
+        if ($LASTEXITCODE -ne 0) { throw "vcvarsall x64 $sdkVersion -vcvars_ver=$msvcVersion exited with code $LASTEXITCODE" }
+        foreach ($line in $lines) {
+            $separator = $line.IndexOf('=')
+            if ($separator -gt 0) {
+                [Environment]::SetEnvironmentVariable($line.Substring(0, $separator), $line.Substring($separator + 1), 'Process')
+            }
+        }
+        if ($env:VCToolsVersion -ne $msvcVersion -or $env:WindowsSDKVersion -ne "$sdkVersion\") {
+            throw "MSVC $env:VCToolsVersion and Windows SDK $env:WindowsSDKVersion, expected $msvcVersion and $sdkVersion"
+        }
+    }
 
     # При смене версий — SHA-256 из https://nodejs.org/dist/v<версия>/SHASUMS256.txt и https://go.dev/dl/?mode=json.
     $archives = @{

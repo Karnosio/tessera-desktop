@@ -1,11 +1,13 @@
 # Тег v<версия> из package.json -> установщик тем же tessera/build/build.ps1, что и локально -> черновик релиза.
 # Публикует владелец руками. Сертификат и пароль — секреты SLATE_PFX_BASE64 и SLATE_PFX_PASSWORD.
 # Сверка с локальной сборкой того же коммита — шаг Manifest: tessera/build/manifest.ps1 без подписей.
+# Ручной запуск — та же сборка без черновика, для сверки.
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -26,9 +28,20 @@ jobs:
           submodules: recursive
 
       - name: Tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/')
         run: |
           $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
           if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "tag $env:GITHUB_REF_NAME, package.json $version" }
+
+      # MSVC закреплён в tessera/build/env.ps1; в образе по умолчанию другой набор, этот ставится рядом.
+      - name: MSVC 14.44
+        run: |
+          $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+          $vs = & "$installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $arguments = "modify --installPath `"$vs`" --add Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64 --quiet --norestart --nocache"
+          $process = Start-Process "$installer\vs_installer.exe" -ArgumentList $arguments -Wait -PassThru
+          if ($process.ExitCode -ne 0 -and $process.ExitCode -ne 3010) { throw "vs_installer exited with code $($process.ExitCode)" }
+          Get-ChildItem "$vs\VC\Tools\MSVC" | ForEach-Object Name
 
       - name: Build
         env:
@@ -48,6 +61,7 @@ jobs:
         run: tessera\build\manifest.ps1
 
       - name: Draft release
+        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
