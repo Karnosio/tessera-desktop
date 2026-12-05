@@ -1,5 +1,6 @@
-# Тег v<версия> из package.json -> установщик тем же tessera/build/build.sh -> черновик релиза.
+# Тег v<версия> из package.json -> установщик тем же tessera/build/build.ps1, что и локально -> черновик релиза.
 # Публикует владелец руками. Сертификат и пароль — секреты SLATE_PFX_BASE64 и SLATE_PFX_PASSWORD.
+# Сверка с локальной сборкой того же коммита — шаг Manifest: tessera/build/manifest.ps1 без подписей.
 name: Release
 
 on:
@@ -11,34 +12,47 @@ permissions:
 
 jobs:
   windows:
-    runs-on: ubuntu-24.04
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: powershell
     steps:
+      # Как в локальной копии: с CRLF файлы сборки разошлись бы с локальными.
+      - name: Line endings
+        run: git config --global core.autocrlf false
+
       - uses: actions/checkout@v5
         with:
           submodules: recursive
 
       - name: Tag matches package.json
-        run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
-
-      # Образ и кэши сборки — около 10 ГБ.
-      - name: Free disk space
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+        run: |
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "tag $env:GITHUB_REF_NAME, package.json $version" }
 
       - name: Build
         env:
           SLATE_PFX_BASE64: ${{ secrets.SLATE_PFX_BASE64 }}
           SLATE_PFX_PASSWORD: ${{ secrets.SLATE_PFX_PASSWORD }}
         run: |
-          : "${SLATE_PFX_BASE64:?secret SLATE_PFX_BASE64 is not set}"
-          export SLATE_PFX=$RUNNER_TEMP/slate.pfx
-          base64 -d <<< "$SLATE_PFX_BASE64" > "$SLATE_PFX"
-          TESSERA_BUILD_DIR=$RUNNER_TEMP/build tessera/build/build.sh
-          rm "$SLATE_PFX"
+          if (-not $env:SLATE_PFX_BASE64) { throw 'secret SLATE_PFX_BASE64 is not set' }
+          $pfx = Join-Path $env:RUNNER_TEMP 'slate.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SLATE_PFX_BASE64))
+          try {
+            tessera\build\build.ps1 -CacheRoot (Join-Path $env:RUNNER_TEMP 'cache') -Pfx $pfx
+          } finally {
+            Remove-Item $pfx
+          }
+
+      - name: Manifest
+        run: tessera\build\manifest.ps1
 
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          core=$(node -p 'require("./version.json").version')
-          gh release create "$GITHUB_REF_NAME" release/Slate-*-x64.exe --draft \
-            --title "Slate ${GITHUB_REF_NAME#v}" --notes "Ядро sing-box $core."
+          $ErrorActionPreference = 'Continue'
+          $core = (Get-Content -Raw version.json | ConvertFrom-Json).version
+          $installer = (Get-ChildItem release\Slate-*-x64.exe).FullName
+          gh release create $env:GITHUB_REF_NAME $installer --draft --title "Slate $($env:GITHUB_REF_NAME.Substring(1))" --notes "Ядро sing-box $core."
+          if ($LASTEXITCODE -ne 0) { throw "gh release create exited with code $LASTEXITCODE" }
