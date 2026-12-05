@@ -292,6 +292,10 @@ async function runWindowsElectronBuilder(
       publish: "never",
       config: {
         compression: developmentPackage ? "store" : undefined,
+        // Tessera: the Electron archive goes to the build's cache, not %LOCALAPPDATA%\electron.
+        electronDownload: process.env.ELECTRON_CACHE
+          ? { cache: process.env.ELECTRON_CACHE }
+          : undefined,
         extends: path.join(repositoryRoot, "electron-builder.yml"),
         extraMetadata: { version: readApplicationVersion() },
         npmRebuild: false,

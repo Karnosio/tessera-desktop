@@ -8,6 +8,11 @@ const repositoryRoot = path.resolve(
 );
 
 export function findBoxDirectory(): string {
+  // Tessera: tessera/build/build.ps1 points at a patched copy of the core.
+  const override = process.env.SING_BOX_DIRECTORY;
+  if (override !== undefined && override !== "") {
+    return path.resolve(override);
+  }
   const candidates = [
     path.resolve(repositoryRoot, "../.."),
     path.resolve(repositoryRoot, "../sing-box"),
