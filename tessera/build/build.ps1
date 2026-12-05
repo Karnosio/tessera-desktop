@@ -27,7 +27,7 @@ function Invoke-Native {
 }
 
 $variables = 'PATH', 'GOPATH', 'GOCACHE', 'pnpm_config_store_dir', 'pnpm_config_cache_dir', 'pnpm_config_state_dir',
-    'electron_config_cache', 'ELECTRON_CACHE', 'ELECTRON_BUILDER_CACHE', 'BUF_CACHE_DIR', 'SING_BOX_DIRECTORY'
+    'electron_config_cache', 'ELECTRON_CACHE', 'ELECTRON_BUILDER_CACHE', 'BUF_CACHE_DIR', 'CARGO_HOME', 'SING_BOX_DIRECTORY'
 $saved = @{}
 foreach ($name in $variables) { $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 Push-Location $repo
@@ -35,6 +35,13 @@ try {
     . (Join-Path $PSScriptRoot 'env.ps1') -CacheRoot $CacheRoot
     $work = Join-Path $CacheRoot 'tessera-desktop-build'
     $ephemeral = [Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet
+
+    # Версии в журнал: локальную сборку и сборку CI сверять и по ним.
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+    if (-not $vs) { throw 'Visual Studio with MSVC x64 tools is not installed' }
+    $msvc = (Get-Content (Join-Path $vs 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt')).Trim()
+    Write-Host "Node $(node --version), pnpm $(pnpm --version), $(go version), $(rustc --version), MSVC $msvc"
 
     # Ядро — чистый клон ../sing-box (без него — GitHub) на теге из version.json, патчи — на копию в кэше.
     $coreOrigin = (Resolve-Path (Join-Path $repo '..')).Path + '\sing-box'

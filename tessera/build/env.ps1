@@ -9,6 +9,7 @@
 #   electron                 архивы Electron
 #   electron-builder         NSIS и signtool, их качает electron-builder
 #   buf                      кэш buf, им pnpm generate собирает код API демона
+#   cargo                    CARGO_HOME сборки: реестр crates и config.toml с заменой путей
 #   tessera-desktop-build    Node, pnpm и Go для сборки, копия ядра с патчами, сертификат разработки
 param([string]$CacheRoot = $env:TESSERA_CACHE_ROOT)
 
@@ -89,4 +90,13 @@ param([string]$CacheRoot = $env:TESSERA_CACHE_ROOT)
     $env:ELECTRON_CACHE = $env:electron_config_cache
     $env:ELECTRON_BUILDER_CACHE = Join-Path $CacheRoot 'electron-builder'
     $env:BUF_CACHE_DIR = Join-Path $CacheRoot 'buf'
+
+    # Rust вписывает в строки паник полные пути к исходникам зависимостей — у каждой машины свои, с именем
+    # пользователя. Свой CARGO_HOME и замена его пути на /cargo делают windows_share.node одинаковым везде.
+    # Флаги target.'cfg(windows)' cargo складывает с флагами цели из scripts/windowsShare.ts.
+    $cargo = Join-Path $CacheRoot 'cargo'
+    New-Item -ItemType Directory -Force $cargo | Out-Null
+    $config = "[target.'cfg(windows)']`nrustflags = ['--remap-path-prefix=$cargo=/cargo']`n"
+    [IO.File]::WriteAllText((Join-Path $cargo 'config.toml'), $config, (New-Object Text.UTF8Encoding $false))
+    $env:CARGO_HOME = $cargo
 }
